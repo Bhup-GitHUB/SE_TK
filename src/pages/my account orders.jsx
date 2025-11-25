@@ -19,7 +19,7 @@ export const MyAccountOrders = () => {
 
   const [searchValue, setSearchValue] = useState("");
 
-  // Profile (dynamic-ready)
+  // Profile
   const [profile, setProfile] = useState({
     name: "",
     email: "",
@@ -34,7 +34,7 @@ export const MyAccountOrders = () => {
   const [saving, setSaving] = useState(false);
   const [profileDirty, setProfileDirty] = useState(false);
 
-  // Orders (dynamic-ready)
+  // Orders
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -55,73 +55,69 @@ export const MyAccountOrders = () => {
     console.log("Searching for:", searchValue);
   };
 
-  // -------- FETCH PROFILE + ORDERS (placeholder / backend-ready) --------
+  // -------- FETCH PROFILE + ORDERS FROM BACKEND --------
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Replace with your real backend routes
         const [profileRes, ordersRes] = await Promise.all([
-          fetch("/api/profile", { credentials: "include" }),
-          fetch("/api/my-orders", { credentials: "include" }),
+          fetch("http://localhost:5000/api/profile", {
+            credentials: "include",
+          }),
+          fetch("http://localhost:5000/api/my-orders", {
+            credentials: "include",
+          }),
         ]);
 
-        if (!profileRes.ok || !ordersRes.ok) {
-          throw new Error("Failed to fetch data");
+        if (profileRes.status === 401) {
+          // not logged in
+          navigate("/login");
+          return;
+        }
+
+        if (!profileRes.ok) {
+          throw new Error("Failed to fetch profile");
         }
 
         const profileData = await profileRes.json();
-        const ordersData = await ordersRes.json();
+        const ordersData = ordersRes.ok ? await ordersRes.json() : [];
 
         setProfile({
           name: profileData.name || "",
           email: profileData.email || "",
         });
         setNameDraft(profileData.name || "");
-        setOrders(ordersData || []);
+
+        // if no real orders yet, keep empty array
+        setOrders(Array.isArray(ordersData) ? ordersData : []);
       } catch (err) {
         console.error("Error fetching profile/orders:", err);
-
-        // Dev fallback so UI looks correct
-        const fallbackName = "Kanwarajaybir Singh";
-        const fallbackEmail = "kanwarajaybir@thapar.edu";
-
-        setProfile({
-          name: fallbackName,
-          email: fallbackEmail,
-        });
-        setNameDraft(fallbackName);
-
-        setOrders([
-          { id: "TK1023", status: "Bought — 2 days ago" },
-          { id: "TK1009", status: "Cancelled" },
-          { id: "TK1099", status: "Cancelled" },
-        ]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, []);
+  }, [navigate]);
 
   // -------- SAVE NAME TO BACKEND --------
   const handleSave = async () => {
-    // Only save if there are actual changes
     if (!profileDirty) return;
 
     try {
       setSaving(true);
       setIsSaved(false);
 
-      // Replace with your real update endpoint
-      await fetch("/api/profile", {
+      const res = await fetch("http://localhost:5000/api/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ name: nameDraft }),
       });
 
-      // Only now update sidebar name
+      if (!res.ok) {
+        throw new Error("Failed to save profile");
+      }
+
       setProfile((prev) => ({
         ...prev,
         name: nameDraft,

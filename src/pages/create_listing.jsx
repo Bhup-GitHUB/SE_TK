@@ -29,7 +29,6 @@ export const CreateListing = () => {
       {/* ---------- HEADER ---------- */}
       <header className="w-full h-[164px] bg-white flex items-center">
         <div className="w-[90%] mx-auto flex items-center justify-between">
-
           {/* Logo */}
           <button
             type="button"
@@ -90,8 +89,8 @@ export const CreateListing = () => {
           <h1 className="text-[32px] font-bold mb-4">Create a Listing</h1>
 
           <p className="text-[#666] mb-6 text-lg">
-            You must be logged in with your{" "}
-            <strong>@thapar.edu</strong> account before creating a listing.
+            You must be logged in with your <strong>@thapar.edu</strong> account
+            before creating a listing.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">

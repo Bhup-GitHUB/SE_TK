@@ -24,7 +24,7 @@ export const Register = () => {
       return;
     }
 
-    // TODO: Integrate backend OTP API
+    // mock for now
     alert("OTP sent to your @thapar.edu email (mock).");
 
     setIsOtpCooldown(true);
@@ -41,7 +41,8 @@ export const Register = () => {
     return () => clearTimeout(timeout);
   }, [isOtpCooldown]);
 
-  const handleRegister = () => {
+  // 🔹 UPDATED: call backend /api/auth/register
+  const handleRegister = async () => {
     if (!name.trim()) {
       alert("Please enter your name.");
       return;
@@ -67,9 +68,33 @@ export const Register = () => {
       return;
     }
 
-    // TODO: Call backend register API here
-    alert("Registration successful! Please login.");
-    navigate("/login");
+    try {
+      const res = await fetch("http://localhost:5000/api/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        // we’re not sending OTP to backend yet, backend only expects name/email/password
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        alert(data.message || "Registration failed.");
+        return;
+      }
+
+      alert(data.message || "Registration successful! Please login.");
+      navigate("/login");
+    } catch (err) {
+      console.error("Error during register:", err);
+      alert("Could not connect to server. Please try again.");
+    }
   };
 
   return (

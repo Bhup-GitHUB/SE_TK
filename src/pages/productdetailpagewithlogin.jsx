@@ -17,6 +17,9 @@ const initialProduct = {
   description: "Fully functional, no scratches.",
   price: "₹500",
   mainImage: "/image.png",
+  category: "",
+  condition: "",
+  imageUrls: ["/image.png", "/image-2.png", "/image-3.png", "/image-4.png"],
 };
 
 export const ProductDetailWithLogin = () => {
@@ -25,8 +28,8 @@ export const ProductDetailWithLogin = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // product passed from ShopLogin (via navigate state), if any
-  const productFromState = location.state?.product;
+  const productFromState = location.state?.product || null;
+  const listingId = location.state?.listingId || null;
 
   const [selectedProduct, setSelectedProduct] = useState(
     productFromState || initialProduct
@@ -34,30 +37,132 @@ export const ProductDetailWithLogin = () => {
   const [selectedImage, setSelectedImage] = useState(
     (productFromState && productFromState.mainImage) || initialProduct.mainImage
   );
+  const [thumbSources, setThumbSources] = useState(
+    productFromState &&
+      Array.isArray(productFromState.imageUrls) &&
+      productFromState.imageUrls.length > 0
+      ? productFromState.imageUrls
+      : initialProduct.imageUrls
+  );
   const [isReserved, setIsReserved] = useState(false);
 
-  // 🔹 Reset scroll to top when page opens
+  const [loadingListing, setLoadingListing] = useState(false);
+  const [relatedListings, setRelatedListings] = useState([]);
+  const [loadingRelated, setLoadingRelated] = useState(false);
+
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, []);
 
-  // 🔹 If navigation brings a new product, update state
+  // If we are navigated with a full product object (old flow) and NO listingId
   useEffect(() => {
-    if (productFromState) {
-      setSelectedProduct(productFromState);
-      setSelectedImage(productFromState.mainImage || "/image.png");
-      setIsReserved(false);
+    if (!productFromState || listingId) return;
+
+    setSelectedProduct(productFromState);
+    setSelectedImage(productFromState.mainImage || "/image.png");
+    setIsReserved(false);
+
+    if (
+      Array.isArray(productFromState.imageUrls) &&
+      productFromState.imageUrls.length > 0
+    ) {
+      setThumbSources(productFromState.imageUrls);
+    } else {
+      setThumbSources(initialProduct.imageUrls);
     }
-  }, [productFromState]);
+  }, [productFromState, listingId]);
+
+  // Scroll to top/main product whenever the selected product changes
+  useEffect(() => {
+    const el = document.getElementById("product-top");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [selectedProduct]);
+
+  // If listingId is present, fetch listing details from backend
+  useEffect(() => {
+    if (!listingId) return;
+
+    const fetchListing = async () => {
+      try {
+        setLoadingListing(true);
+
+        const res = await fetch(
+          `http://localhost:5000/api/listings/${listingId}`
+        );
+        if (!res.ok) {
+          throw new Error("Failed to load listing");
+        }
+
+        const data = await res.json();
+
+        const imageUrls =
+          Array.isArray(data.imageUrls) && data.imageUrls.length > 0
+            ? data.imageUrls
+            : initialProduct.imageUrls;
+
+        const mapped = {
+          title: data.title || initialProduct.title,
+          description: data.description || initialProduct.description,
+          price: `₹${Number(data.price || 0).toLocaleString("en-IN")}`,
+          mainImage: imageUrls[0],
+          imageUrls,
+          category: data.category || "",
+          condition: data.condition || "",
+        };
+
+        setSelectedProduct(mapped);
+        setSelectedImage(mapped.mainImage);
+        setThumbSources(mapped.imageUrls);
+        setIsReserved(false);
+      } catch (err) {
+        console.error("Error fetching listing by id (login):", err);
+      } finally {
+        setLoadingListing(false);
+      }
+    };
+
+    fetchListing();
+  }, [listingId]);
+
+  // Fetch "Students Also Viewed" = all listings (except current one if listingId present)
+  useEffect(() => {
+    const fetchRelated = async () => {
+      try {
+        setLoadingRelated(true);
+        const res = await fetch("http://localhost:5000/api/listings");
+        if (!res.ok) {
+          throw new Error("Failed to load related listings");
+        }
+        const data = await res.json();
+
+        const filtered = listingId
+          ? data.filter((item) => item._id !== listingId)
+          : data;
+
+        setRelatedListings(filtered.slice(0, 6));
+      } catch (err) {
+        console.error("Error loading related listings (login):", err);
+      } finally {
+        setLoadingRelated(false);
+      }
+    };
+
+    fetchRelated();
+  }, [listingId]);
 
   const handleSearch = () => {
     console.log("Searching for:", searchValue);
   };
 
   const handleSelectProduct = (product) => {
+    // mainly for old hard-coded products
     setSelectedProduct(product);
     setSelectedImage(product.mainImage || "/image.png");
-    setIsReserved(false); // new product -> reservation resets
+    setIsReserved(false);
 
     const el = document.getElementById("product-top");
     if (el) {
@@ -65,7 +170,11 @@ export const ProductDetailWithLogin = () => {
     }
   };
 
-  const thumbSources = ["/image.png", "/image-2.png", "/image-3.png", "/image-4.png"];
+  const handleClickListingCard = (listing) => {
+    navigate("/product-login", {
+      state: { listingId: listing._id },
+    });
+  };
 
   const makeThumb = (src) => {
     const active = selectedImage === src;
@@ -82,6 +191,11 @@ export const ProductDetailWithLogin = () => {
       </button>
     );
   };
+
+  // Split related listings into 3 columns to keep layout
+  const col1 = relatedListings.slice(0, 2);
+  const col2 = relatedListings.slice(2, 4);
+  const col3 = relatedListings.slice(4, 6);
 
   return (
     <div className="bg-white w-full min-w-[1440px] min-h-[2115px] relative flex flex-col">
@@ -138,7 +252,7 @@ export const ProductDetailWithLogin = () => {
               </button>
             </div>
 
-            {/* Account instead of Login */}
+            {/* Account */}
             <button
               type="button"
               onClick={() => navigate("/my-account/orders")}
@@ -147,7 +261,7 @@ export const ProductDetailWithLogin = () => {
               Account
             </button>
 
-            {/* Contact Us -> about-login */}
+            {/* Contact Us */}
             <button
               type="button"
               onClick={() => navigate("/about-login")}
@@ -179,15 +293,17 @@ export const ProductDetailWithLogin = () => {
             </div>
 
             <div className="flex items-center justify-between relative self-stretch w-full flex-[0_0_auto]">
-              <div className="flex w-40 items-center justify-center gap-2.5 px-[27px] py-[7px] relative rounded-[20px] border border-solid border-[#0000001f] hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-default">
-                <div className="relative flex items-center justify-center w-fit mt-[-1.00px] font-subheading text-[#828282]">
-                  Category
+              {/* Category pill - auto width */}
+              <div className="flex items-center justify-center gap-2.5 px-[27px] py-[7px] relative rounded-[20px] border border-solid border-[#0000001f] hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-default whitespace-nowrap">
+                <div className="relative flex items-center justify-center w-fit mt-[-1.00px] font-subheading text-[#828282] whitespace-nowrap">
+                  {selectedProduct.category || "Category"}
                 </div>
               </div>
 
-              <div className="flex w-40 items-center justify-center gap-2.5 px-[27px] py-[7px] relative rounded-[20px] border border-solid border-[#0000001f] hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-default">
-                <div className="relative flex items-center justify-center w-fit mt-[-1.00px] font-subheading text-[#828282]">
-                  Condition
+              {/* Condition pill - auto width */}
+              <div className="flex items-center justify-center gap-2.5 px-[27px] py-[7px] relative rounded-[20px] border border-solid border-[#0000001f] hover:scale-[1.02] active:scale-[0.98] transition-transform cursor-default whitespace-nowrap">
+                <div className="relative flex items-center justify-center w-fit mt-[-1.00px] font-subheading text-[#828282] whitespace-nowrap">
+                  {selectedProduct.condition || "Condition"}
                 </div>
               </div>
             </div>
@@ -198,7 +314,9 @@ export const ProductDetailWithLogin = () => {
 
             <div className="flex items-center justify-center gap-2.5 px-[40px] py-[24px] relative self-stretch w-full flex-[0_0_auto] ml-[-1.00px] mr-[-1.00px] rounded-[20px] border border-solid border-[#0000001f]">
               <div className="relative flex items-center justify-center w-fit [font-family:'Inter-Regular',Helvetica] font-normal text-[#828282] text-lg tracking-[0] leading-[26px] text-center">
-                {selectedProduct.description}
+                {loadingListing
+                  ? "Loading product details..."
+                  : selectedProduct.description}
               </div>
             </div>
 
@@ -249,232 +367,142 @@ export const ProductDetailWithLogin = () => {
         {/* Students Also Viewed grid */}
         <div className="flex flex-col w-[89.03%] items-end gap-3.5 absolute top-[823px] left-[5.56%]">
           <div className="relative self-stretch w-full h-[764px]">
-            {/* Column 3 */}
-            <div className="flex flex-col w-[31.51%] items-start gap-8 absolute top-0 left-[68.49%]">
-              {/* Laptop Stand */}
-              <div className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Laptop Stand (Adjustable)",
-                      description: "Aluminum, perfect for desk setups.",
-                      price: "₹700",
-                      mainImage: "/image-2.png",
-                    })
-                  }
-                  className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Laptop Stand (Adjustable)",
-                      description: "Aluminum, perfect for desk setups.",
-                      price: "₹700",
-                      mainImage: "/image-2.png",
-                    })
-                  }
-                  className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
-                    Laptop Stand (Adjustable)
-                  </div>
-                  <p className="font-body-text text-[#828282]">
-                    Aluminum, perfect for desk setups.
-                  </p>
-                  <div className="font-body-text text-black">₹700</div>
-                </button>
+            {loadingRelated && (
+              <div className="absolute inset-0 flex items-center justify-center text-[#828282] font-body-text">
+                Loading recommendations...
               </div>
+            )}
 
-              {/* Chemistry Lab Coat */}
-              <div className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Chemistry Lab Coat",
-                      description: "In perfect condition for lab use.",
-                      price: "₹650",
-                      mainImage: "/image-5.png",
-                    })
-                  }
-                  className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Chemistry Lab Coat",
-                      description: "In perfect condition for lab use.",
-                      price: "₹650",
-                      mainImage: "/image-5.png",
-                    })
-                  }
-                  className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
-                    Chemistry Lab Coat
-                  </div>
-                  <p className="font-body-text text-[#828282]">
-                    In perfect condition for lab use.
-                  </p>
-                  <div className="font-body-text text-black">₹650</div>
-                </button>
-              </div>
-            </div>
+            {!loadingRelated && relatedListings.length > 0 && (
+              <>
+                {/* Column 3 */}
+                <div className="flex flex-col w-[31.51%] items-start gap-8 absolute top-0 left-[68.49%]">
+                  {col3.map((item) => (
+                    <div
+                      key={item._id}
+                      className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleClickListingCard(item)}
+                        className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)] overflow-hidden"
+                      >
+                        {Array.isArray(item.imageUrls) &&
+                          item.imageUrls[0] && (
+                            <img
+                              src={item.imageUrls[0]}
+                              alt={item.title}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleClickListingCard(item)}
+                        className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                      >
+                        <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
+                          {item.title}
+                        </div>
+                        <p className="font-body-text text-[#828282] line-clamp-2">
+                          {item.description}
+                        </p>
+                        <div className="font-body-text text-black">
+                          ₹{Number(item.price || 0).toLocaleString("en-IN")}
+                        </div>
+                      </button>
+                    </div>
+                  ))}
+                </div>
 
-            {/* Column 2 */}
-            <div className="flex flex-col w-[31.51%] items-start gap-8 absolute top-0 left-[34.24%]">
-              {/* Cycle */}
-              <div className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Cycle — Btwin Riverside 120",
-                      description: "Pickup near Hostel H.",
-                      price: "₹9,500",
-                      mainImage: "/image-3.png",
-                    })
-                  }
-                  className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Cycle — Btwin Riverside 120",
-                      description: "Pickup near Hostel H.",
-                      price: "₹9,500",
-                      mainImage: "/image-3.png",
-                    })
-                  }
-                  className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  <p className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
-                    Cycle — Btwin Riverside 120
-                  </p>
-                  <div className="font-body-text text-[#828282]">
-                    Pickup near Hostel H.
-                  </div>
-                  <div className="font-body-text text-black">₹9,500</div>
-                </button>
-              </div>
+                {/* Column 2 */}
+                <div className="flex flex-col w-[31.51%] items-start gap-8 absolute top-0 left-[34.24%]">
+                  {col2.map((item) => (
+                    <div
+                      key={item._id}
+                      className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleClickListingCard(item)}
+                        className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)] overflow-hidden"
+                      >
+                        {Array.isArray(item.imageUrls) &&
+                          item.imageUrls[0] && (
+                            <img
+                              src={item.imageUrls[0]}
+                              alt={item.title}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleClickListingCard(item)}
+                        className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                      >
+                        <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
+                          {item.title}
+                        </div>
+                        <p className="font-body-text text-[#828282] line-clamp-2">
+                          {item.description}
+                        </p>
+                        <div className="font-body-text text-black">
+                          ₹{Number(item.price || 0).toLocaleString("en-IN")}
+                        </div>
+                      </button>
+                    </div>
+                  ))}
+                </div>
 
-              {/* FX-82MS */}
-              <div className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Scientific Calculator FX-82MS",
-                      description: "Backup option for lab use.",
-                      price: "₹350",
-                      mainImage: "/image.png",
-                    })
-                  }
-                  className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "Scientific Calculator FX-82MS",
-                      description: "Backup option for lab use.",
-                      price: "₹350",
-                      mainImage: "/image.png",
-                    })
-                  }
-                  className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
-                    Scientific Calculator FX-82MS
-                  </div>
-                  <p className="font-body-text text-[#828282]">
-                    Backup option for lab use.
-                  </p>
-                  <div className="font-body-text text-black">₹350</div>
-                </button>
-              </div>
-            </div>
+                {/* Column 1 */}
+                <div className="flex flex-col w-[31.51%] items-start gap-8 absolute top-0 left-0">
+                  {col1.map((item) => (
+                    <div
+                      key={item._id}
+                      className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleClickListingCard(item)}
+                        className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)] overflow-hidden"
+                      >
+                        {Array.isArray(item.imageUrls) &&
+                          item.imageUrls[0] && (
+                            <img
+                              src={item.imageUrls[0]}
+                              alt={item.title}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleClickListingCard(item)}
+                        className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                      >
+                        <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
+                          {item.title}
+                        </div>
+                        <p className="font-body-text text-[#828282] line-clamp-2">
+                          {item.description}
+                        </p>
+                        <div className="font-body-text text-black">
+                          ₹{Number(item.price || 0).toLocaleString("en-IN")}
+                        </div>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
 
-            {/* Column 1 */}
-            <div className="flex flex-col w-[31.51%] items-start gap-8 absolute top-0 left-0">
-              {/* First Year Book Set */}
-              <div className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "First Year Book Set",
-                      description:
-                        "DSA, Engineering Physics, and Maths-1.",
-                      price: "₹400",
-                      mainImage: "/image-2.png",
-                    })
-                  }
-                  className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "First Year Book Set",
-                      description:
-                        "DSA, Engineering Physics, and Maths-1.",
-                      price: "₹400",
-                      mainImage: "/image-2.png",
-                    })
-                  }
-                  className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
-                    First Year Book Set
-                  </div>
-                  <p className="font-body-text text-[#828282]">
-                    DSA, Engineering Physics, and Maths-1.
-                  </p>
-                  <div className="font-body-text text-black">₹400</div>
-                </button>
+            {/* Fallback if no related listings at all */}
+            {!loadingRelated && relatedListings.length === 0 && (
+              <div className="absolute inset-0 flex items-center justify-center text-[#828282] font-body-text">
+                No other listings yet.
               </div>
-
-              {/* HP Wired Mouse */}
-              <div className="flex flex-col items-start gap-3 relative self-stretch w-full flex-[0_0_auto]">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "HP Wired Mouse",
-                      description: "Smooth optical tracking, like new.",
-                      price: "₹300",
-                      mainImage: "/image-3.png",
-                    })
-                  }
-                  className="relative self-stretch w-full h-[238px] rounded-lg bg-[linear-gradient(0deg,rgba(247,247,247,1)_0%,rgba(247,247,247,1)_100%)] cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] shadow-[0px_4px_10px_rgba(0,0,0,0.08)]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSelectProduct({
-                      title: "HP Wired Mouse",
-                      description: "Smooth optical tracking, like new.",
-                      price: "₹300",
-                      mainImage: "/image-3.png",
-                    })
-                  }
-                  className="text-left flex flex-col items-start gap-1 transition-transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="[font-family:'Inter-Medium',Helvetica] font-medium text-black text-2xl leading-9">
-                    HP Wired Mouse
-                  </div>
-                  <p className="font-body-text text-[#828282]">
-                    Smooth optical tracking, like new.
-                  </p>
-                  <div className="font-body-text text-black">₹300</div>
-                </button>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* View More → listings-login */}

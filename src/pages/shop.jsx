@@ -1,5 +1,5 @@
 // src/pages/Shop.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import divider from "../assets/divider.svg";
@@ -19,6 +19,7 @@ const HealthiconsMagnifyingGlassOutline = ({ className = "" }) => (
 
 export const Shop = () => {
   const [searchValue, setSearchValue] = useState("");
+  const [newArrivals, setNewArrivals] = useState([]);
   const navigate = useNavigate();
 
   const handleSearch = () => {
@@ -36,31 +37,32 @@ export const Shop = () => {
   // Category click → listings page
   const handleCategoryClick = () => navigate("/listings");
 
-  // -------- PRODUCTS USED IN NEW ARRIVALS (for ProductDetail) --------
-  const productCalculator = {
-    title: "Casio Scientific Calculator FX-991ES",
-    description: "Fully functional, no scratches.",
-    price: "₹500",
-    mainImage: "/image.png",
-  };
+  // -------- FETCH NEWEST 3 LISTINGS FOR "NEW ARRIVALS" --------
+  useEffect(() => {
+    const fetchListings = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/listings");
+        if (!res.ok) {
+          throw new Error("Failed to load listings");
+        }
+        const data = await res.json();
 
-  const productBooks = {
-    title: "Second-hand Books",
-    description: "Data Structures, Thermodynamics, and more.",
-    price: "₹100–₹400",
-    mainImage: "/image-2.png",
-  };
+        // sort newest first by createdAt and take top 3
+        const sorted = [...data].sort(
+          (a, b) =>
+            new Date(b.createdAt || 0).getTime() -
+            new Date(a.createdAt || 0).getTime()
+        );
 
-  const productLabCoat = {
-    title: "Lab Coat Combo",
-    description: "Chemistry & ManPro Lab coat.",
-    price: "₹1200",
-    mainImage: "/image-5.png",
-  };
+        setNewArrivals(sorted.slice(0, 3));
+      } catch (err) {
+        console.error("Error fetching new arrivals:", err);
+        setNewArrivals([]);
+      }
+    };
 
-  const openProductDetail = (product) => {
-    navigate("/product", { state: { product } });
-  };
+    fetchListings();
+  }, []);
 
   return (
     <div className="shop bg-white min-h-screen flex flex-col">
@@ -250,7 +252,7 @@ export const Shop = () => {
           </div>
         </section>
 
-        {/* NEW ARRIVALS */}
+        {/* NEW ARRIVALS – DYNAMIC FROM BACKEND */}
         <section
           id="new-arrivals"
           className="w-[90%] max-w-[1200px] mx-auto pt-4 md:pt-6 pb-16 md:pb-20"
@@ -259,100 +261,110 @@ export const Shop = () => {
             New Arrivals
           </h2>
 
-          <div className="mt-6 grid gap-10 sm:gap-12 lg:grid-cols-3 items-start">
-            {/* Big left card (2 cols) */}
-            <div className="lg:col-span-2">
-              <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
-                <div className="w-full h-[260px] sm:h-[320px] lg:h-[420px]">
-                  <img
-                    src="/image.png"
-                    alt="Casio Scientific Calculator"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+          {newArrivals.length === 0 ? (
+            <p className="mt-6 text-sm text-gray-500">
+              No new listings yet. Check back soon!
+            </p>
+          ) : (
+            <div className="mt-6 grid gap-10 sm:gap-12 lg:grid-cols-3 items-start">
+              {/* Big left card for newest listing */}
+              <div className="lg:col-span-2">
+                {newArrivals[0] && (
+                  <>
+                    <div
+                      className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02] cursor-pointer"
+                      onClick={() =>
+                        navigate("/product", {
+                          state: { listingId: newArrivals[0].id || newArrivals[0]._id },
+                        })
+                      }
+                    >
+                      <div className="w-full h-[260px] sm:h-[320px] lg:h-[420px]">
+                        <img
+                          src={
+                            Array.isArray(newArrivals[0].imageUrls) &&
+                            newArrivals[0].imageUrls[0]
+                              ? newArrivals[0].imageUrls[0]
+                              : "/background.png"
+                          }
+                          alt={newArrivals[0].title || "New arrival"}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate("/product", {
+                          state: { listingId: newArrivals[0].id || newArrivals[0]._id },
+                        })
+                      }
+                      className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
+                    >
+                      <p className="text-base md:text-lg font-medium text-black line-clamp-1">
+                        {newArrivals[0].title || "Untitled item"}
+                      </p>
+                      <p className="mt-1 text-sm md:text-base text-[#828282] line-clamp-2">
+                        {newArrivals[0].description || ""}
+                      </p>
+                      <p className="mt-2 text-sm md:text-base text-black font-medium">
+                        ₹{newArrivals[0].price}
+                      </p>
+                    </button>
+                  </>
+                )}
               </div>
 
-              {/* Clickable text underneath */}
-              <button
-                type="button"
-                onClick={() => openProductDetail(productCalculator)}
-                className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
-              >
-                <p className="text-base md:text-lg font-medium text-black">
-                  Casio Scientific Calculator FX-991ES
-                </p>
-                <p className="mt-1 text-sm md:text-base text-[#828282]">
-                  Fully functional, no scratches.
-                </p>
-                <p className="mt-2 text-sm md:text-base text-black font-medium">
-                  ₹500
-                </p>
-              </button>
-            </div>
+              {/* Right column – next 2 listings */}
+              <div className="flex flex-col gap-6">
+                {newArrivals.slice(1, 3).map((item) => (
+                  <div key={item._id || item.id}>
+                    <div
+                      className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02] cursor-pointer"
+                      onClick={() =>
+                        navigate("/product", {
+                          state: { listingId: item.id || item._id },
+                        })
+                      }
+                    >
+                      <div className="w-full h-[150px] md:h-[180px]">
+                        <img
+                          src={
+                            Array.isArray(item.imageUrls) && item.imageUrls[0]
+                              ? item.imageUrls[0]
+                              : "/background.png"
+                          }
+                          alt={item.title || "New arrival"}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    </div>
 
-            {/* Right column – two stacked cards */}
-            <div className="flex flex-col gap-6">
-              {/* Card 1 */}
-              <div>
-                <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
-                  <div className="w-full h-[150px] md:h-[180px]">
-                    <img
-                      src="/image-2.png"
-                      alt="Second-hand Books"
-                      className="w-full h-full object-cover"
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate("/product", {
+                          state: { listingId: item.id || item._id },
+                        })
+                      }
+                      className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
+                    >
+                      <p className="text-base md:text-lg font-medium text-black line-clamp-1">
+                        {item.title || "Untitled item"}
+                      </p>
+                      <p className="mt-1 text-sm md:text-base text-[#828282] line-clamp-2">
+                        {item.description || ""}
+                      </p>
+                      <p className="mt-2 text-sm md:text-base text-black font-medium">
+                        ₹{item.price}
+                      </p>
+                    </button>
                   </div>
-                </div>
-
-                {/* Clickable text underneath */}
-                <button
-                  type="button"
-                  onClick={() => openProductDetail(productBooks)}
-                  className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
-                >
-                  <p className="text-base md:text-lg font-medium text-black">
-                    Second-hand Books
-                  </p>
-                  <p className="mt-1 text-sm md:text-base text-[#828282]">
-                    Data Structures, Thermodynamics, and more.
-                  </p>
-                  <p className="mt-2 text-sm md:text-base text-black font-medium">
-                    ₹100–₹400
-                  </p>
-                </button>
-              </div>
-
-              {/* Card 2 */}
-              <div>
-                <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
-                  <div className="w-full h-[150px] md:h-[180px]">
-                    <img
-                      src="/image-5.png"
-                      alt="Lab Coat Combo"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-
-                {/* Clickable text underneath */}
-                <button
-                  type="button"
-                  onClick={() => openProductDetail(productLabCoat)}
-                  className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
-                >
-                  <p className="text-base md:text-lg font-medium text-black">
-                    Lab Coat Combo
-                  </p>
-                  <p className="mt-1 text-sm md:text-base text-[#828282]">
-                    Chemistry &amp; ManPro Lab coat.
-                  </p>
-                  <p className="mt-2 text-sm md:text-base text-black font-medium">
-                    ₹1200
-                  </p>
-                </button>
+                ))}
               </div>
             </div>
-          </div>
+          )}
         </section>
 
         {/* EXPLORE CATEGORIES */}

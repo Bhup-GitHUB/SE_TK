@@ -17,26 +17,21 @@ import "../styles/My_Account_Listings.css";
 export const MyAccountListings = () => {
   const navigate = useNavigate();
 
-  // Search
   const [searchValue, setSearchValue] = useState("");
 
-  // Profile (dynamic)
   const [profile, setProfile] = useState({
     name: "",
     email: "",
   });
 
-  // Separate editable buffer for name input
   const [nameDraft, setNameDraft] = useState("");
   const [isEditingName, setIsEditingName] = useState(false);
 
-  // Save button + loading states
   const [isSaved, setIsSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [profileDirty, setProfileDirty] = useState(false);
 
-  // Listings (dynamic)
   const [listings, setListings] = useState([]);
 
   // Header nav
@@ -58,21 +53,30 @@ export const MyAccountListings = () => {
     console.log("Searching for:", searchValue);
   };
 
-  // -------- FETCH PROFILE + LISTINGS FROM BACKEND (placeholder) --------
+  // -------- FETCH PROFILE + LISTINGS FROM BACKEND --------
   useEffect(() => {
     const fetchData = async () => {
       try {
         const [profileRes, listingsRes] = await Promise.all([
-          fetch("/api/profile", { credentials: "include" }),
-          fetch("/api/my-listings", { credentials: "include" }),
+          fetch("http://localhost:5000/api/profile", {
+            credentials: "include",
+          }),
+          fetch("http://localhost:5000/api/my-listings", {
+            credentials: "include",
+          }),
         ]);
 
-        if (!profileRes.ok || !listingsRes.ok) {
-          throw new Error("Failed to fetch data");
+        if (profileRes.status === 401) {
+          navigate("/login");
+          return;
+        }
+
+        if (!profileRes.ok) {
+          throw new Error("Failed to fetch profile");
         }
 
         const profileData = await profileRes.json();
-        const listingsData = await listingsRes.json();
+        const listingsData = listingsRes.ok ? await listingsRes.json() : [];
 
         setProfile({
           name: profileData.name || "",
@@ -80,53 +84,37 @@ export const MyAccountListings = () => {
         });
         setNameDraft(profileData.name || "");
 
-        // If backend sends createdAt, sort by latest first; otherwise keep as-is
         if (Array.isArray(listingsData)) {
           const sorted = [...listingsData].sort((a, b) => {
             const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
             const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
             return db - da;
           });
-          setListings(sorted);
+
+          const mapped = sorted.map((item) => ({
+            id: String(item._id),
+            title: item.title || "Untitled item",
+            status: item.status || "",
+            price: `₹${Number(item.price || 0).toLocaleString("en-IN")}`,
+            thumb:
+              (Array.isArray(item.imageUrls) && item.imageUrls[0]) ||
+              "/background.png",
+          }));
+
+          setListings(mapped);
         } else {
           setListings([]);
         }
       } catch (err) {
         console.error("Error fetching profile/listings:", err);
-
-        const fallbackName = "Kanwarajaybir Singh";
-        const fallbackEmail = "kanwarajaybir@thapar.edu";
-
-        setProfile({
-          name: fallbackName,
-          email: fallbackEmail,
-        });
-        setNameDraft(fallbackName);
-
-        setListings([
-          {
-            id: "TK1099",
-            status: "Active listing",
-            total: "Listed at ₹1,499",
-          },
-          {
-            id: "TK1023",
-            status: "Sold — 2 days ago",
-            total: "Total ₹1,499",
-          },
-          {
-            id: "TK1009",
-            status: "Sold — 5 days ago",
-            total: "Total ₹999",
-          },
-        ]);
+        setListings([]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, []);
+  }, [navigate]);
 
   // -------- SAVE NAME TO BACKEND --------
   const handleSave = async () => {
@@ -136,12 +124,16 @@ export const MyAccountListings = () => {
       setSaving(true);
       setIsSaved(false);
 
-      await fetch("/api/profile", {
+      const res = await fetch("http://localhost:5000/api/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ name: nameDraft }),
       });
+
+      if (!res.ok) {
+        throw new Error("Failed to save profile");
+      }
 
       setProfile((prev) => ({
         ...prev,
@@ -163,7 +155,7 @@ export const MyAccountListings = () => {
       {/* -------- HEADER -------- */}
       <header className="w-full h-[140px] bg-white flex items-center">
         <div className="w-[90%] mx-auto flex items-center justify-between">
-          {/* Left: Back button + Logo (same style as ArticleWithLogin) */}
+          {/* Left: Back button + Logo */}
           <div className="flex items-center gap-4">
             <button
               type="button"
@@ -279,7 +271,7 @@ export const MyAccountListings = () => {
               </button>
             </div>
 
-            {/* My Listings Page (new option) */}
+            {/* My Listings Page */}
             <div className="border border-[#0000001a] rounded-xl p-4 flex justify-between items-center">
               <div>
                 <p className="font-semibold">My Listings</p>
@@ -306,7 +298,7 @@ export const MyAccountListings = () => {
               </p>
             </div>
 
-            {/* Save button – pill shaped, active only when name changed */}
+            {/* Save button */}
             <button
               onClick={handleSave}
               disabled={!profileDirty || saving}
@@ -328,9 +320,8 @@ export const MyAccountListings = () => {
           <div className="mt-6">
             <h2 className="font-semibold mb-3">Personal Details</h2>
 
-            {/* Both inputs same width & height */}
             <div className="flex flex-col gap-4 max-w-md w-full">
-              {/* Name input (only editable after clicking pencil) */}
+              {/* Name input */}
               <div className="flex items-center gap-2 w-full">
                 <input
                   value={nameDraft}
@@ -358,7 +349,7 @@ export const MyAccountListings = () => {
                 </button>
               </div>
 
-              {/* Email (non-editable, same height as name) */}
+              {/* Email (non-editable) */}
               <input
                 value={profile.email}
                 readOnly
@@ -389,7 +380,7 @@ export const MyAccountListings = () => {
             </button>
           </div>
 
-          {/* LISTINGS LIST (non-clickable, same as before visually) */}
+          {/* LISTINGS LIST */}
           <div className="mt-6 flex flex-col gap-3 text-sm">
             {loading ? (
               <p className="text-xs text-gray-500">Loading listings...</p>
@@ -401,13 +392,18 @@ export const MyAccountListings = () => {
                   key={listing.id}
                   className="border border-[#0000001a] rounded-xl p-4 flex items-center gap-4 hover:bg-[#fff9ef] transition"
                 >
-                  <div className="w-14 h-14 bg-gray-200 rounded-lg flex items-center justify-center">
-                    img
-                  </div>
+                  <div className="w-14 h-14 bg-gray-200 rounded-lg flex items-center justify-center text-2xl">
+  📦
+</div>
+
                   <div>
-                    <p className="font-semibold">Listing #{listing.id}</p>
-                    <p className="text-xs text-gray-500">{listing.status}</p>
-                    <p className="text-xs text-gray-500">{listing.total}</p>
+                    <p className="font-semibold">{listing.title}</p>
+                    <p className="text-xs text-gray-500">
+                      {listing.status || ""}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {listing.price || ""}
+                    </p>
                   </div>
                 </div>
               ))
@@ -418,7 +414,6 @@ export const MyAccountListings = () => {
 
       {/* -------- FOOTER -------- */}
       <footer className="bg-white py-10 relative">
-        {/* Divider line */}
         <img
           src={divider}
           className="w-[90%] mx-auto absolute top-0 left-1/2 -translate-x-1/2"

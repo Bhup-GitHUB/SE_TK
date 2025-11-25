@@ -1,6 +1,6 @@
 // src/App.jsx
-import React, { Suspense, lazy } from "react";
-import { Routes, Route } from "react-router-dom";
+import React, { Suspense, lazy, useState, useEffect } from "react";
+import { Routes, Route, useNavigate } from "react-router-dom";
 
 const lazyNamed = (path, exportName) =>
   lazy(() =>
@@ -44,7 +44,6 @@ const ProductDetailWithLogin = lazyNamed(
 const Register = lazyNamed("./pages/register.jsx", "Register");
 const Reservation = lazyNamed("./pages/reservation.jsx", "Reservation");
 const Shop = lazyNamed("./pages/shop.jsx", "Shop");
-
 const ShopLogin = lazyNamed("./pages/shop_login.jsx", "ShopLogin");
 
 // Fallback loader while lazy components load
@@ -54,6 +53,64 @@ function Loader() {
       Loading...
     </div>
   );
+}
+
+// ✅ Only these emails can access /admin
+const ADMIN_EMAILS = [
+  "ksingh2_be23@thapar.edu",
+  "ybhansali_be23@thapar.edu",
+];
+
+// ✅ Wrapper that checks login + email before rendering AdminPage
+function ProtectedAdminPage() {
+  const [checking, setChecking] = useState(true);
+  const [allowed, setAllowed] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const verifyAdmin = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/profile", {
+          credentials: "include",
+        });
+
+        if (res.status === 401) {
+          // not logged in → go to login
+          alert("Please log in to access the admin panel.");
+          navigate("/login");
+          return;
+        }
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch profile");
+        }
+
+        const data = await res.json();
+        const email = data.email || "";
+
+        if (ADMIN_EMAILS.includes(email)) {
+          setAllowed(true);
+        } else {
+          alert("You are not authorised to view the admin page.");
+          navigate("/landing-login");
+        }
+      } catch (err) {
+        console.error("Error checking admin access:", err);
+        alert("Could not verify access. Please try again later.");
+        navigate("/landing-login");
+      } finally {
+        setChecking(false);
+      }
+    };
+
+    verifyAdmin();
+  }, [navigate]);
+
+  if (checking) return <Loader />;
+
+  if (!allowed) return null; // we already navigated away
+
+  return <AdminPage />;
 }
 
 export default function App() {
@@ -69,15 +126,14 @@ export default function App() {
         <Route path="/about" element={<About />} />
         <Route path="/about-login" element={<AboutWithLogin />} />
 
-        {/* Admin (no access denied wrapper now) */}
-        <Route path="/admin" element={<AdminPage />} />
+        {/* Admin – now protected */}
+        <Route path="/admin" element={<ProtectedAdminPage />} />
 
         {/* Listings / Shop */}
         <Route path="/listings" element={<AllListing />} />
         <Route path="/listings-login" element={<AllListingLogin />} />
         <Route path="/create-listing" element={<CreateListing />} />
         <Route path="/create-listing-login" element={<CreateListingWithLogin />} />
-        {/* EDIT LISTING – now takes :id */}
         <Route path="/edit-listings/:id" element={<EditListings />} />
 
         <Route path="/shop" element={<Shop />} />
@@ -102,7 +158,10 @@ export default function App() {
         <Route path="/reservation" element={<Reservation />} />
 
         {/* 404 */}
-        <Route path="*" element={<div className="p-10 text-center">404 Page Not Found</div>} />
+        <Route
+          path="*"
+          element={<div className="p-10 text-center">404 Page Not Found</div>}
+        />
       </Routes>
     </Suspense>
   );

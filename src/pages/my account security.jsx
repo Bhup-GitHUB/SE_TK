@@ -1,5 +1,5 @@
 // src/pages/my account security.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import divider from "../assets/divider.svg";
@@ -19,17 +19,16 @@ export const MyAccountSecurity = () => {
 
   const [searchValue, setSearchValue] = useState("");
 
-  // profile name/email
-  // 👉 displayName = text under avatar
-  const [displayName, setDisplayName] = useState("Kanwarajaybir Singh");
-  // 👉 nameInput = value inside Personal Details input box
-  const [nameInput, setNameInput] = useState("Kanwarajaybir Singh");
-  const [email] = useState("kanwarajaybir@thapar.edu");
+  // profile from backend
+  const [displayName, setDisplayName] = useState("");
+  const [nameInput, setNameInput] = useState("");
+  const [email, setEmail] = useState("");
   const [isEditingName, setIsEditingName] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [profileDirty, setProfileDirty] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
 
-  // mock password handling
+  // mock password handling (frontend only)
   const [currentPassword, setCurrentPassword] = useState("123456");
 
   const [oldPassword, setOldPassword] = useState("");
@@ -58,13 +57,59 @@ export const MyAccountSecurity = () => {
     console.log("Searching for:", searchValue);
   };
 
-  const handleSaveProfile = () => {
+  // -------- FETCH PROFILE FROM BACKEND --------
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/profile", {
+          credentials: "include",
+        });
+
+        if (res.status === 401) {
+          navigate("/login");
+          return;
+        }
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch profile");
+        }
+
+        const data = await res.json();
+        setDisplayName(data.name || "");
+        setNameInput(data.name || "");
+        setEmail(data.email || "");
+      } catch (err) {
+        console.error("Error fetching profile:", err);
+      } finally {
+        setProfileLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, [navigate]);
+
+  const handleSaveProfile = async () => {
     if (!profileDirty) return;
-    // 🔥 Only now update the name under avatar
-    setDisplayName(nameInput);
-    setIsSaved(true);
-    setProfileDirty(false);
-    setIsEditingName(false);
+
+    try {
+      const res = await fetch("http://localhost:5000/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: nameInput }),
+      });
+
+      if (!res.ok) {
+        throw new Error("Failed to save profile");
+      }
+
+      setDisplayName(nameInput);
+      setIsSaved(true);
+      setProfileDirty(false);
+      setIsEditingName(false);
+    } catch (err) {
+      console.error("Error saving profile:", err);
+    }
   };
 
   const handleSavePassword = () => {
@@ -156,10 +201,17 @@ export const MyAccountSecurity = () => {
         {/* LEFT SIDEBAR */}
         <aside className="w-[35%] bg-white rounded-2xl shadow-md p-6 flex flex-col gap-6">
           <div className="flex flex-col gap-3">
-            <img src={avatarImg} className="w-20 h-20 rounded-full" alt="avatar" />
-            {/* 👇 Name under avatar only changes after Save */}
-            <h2 className="font-bold text-lg">{displayName}</h2>
-            <p className="text-sm text-gray-500">{email}</p>
+            <img
+              src={avatarImg}
+              className="w-20 h-20 rounded-full"
+              alt="avatar"
+            />
+            <h2 className="font-bold text-lg">
+              {profileLoading ? "Loading..." : displayName || "—"}
+            </h2>
+            <p className="text-sm text-gray-500">
+              {profileLoading ? "Loading..." : email || "—"}
+            </p>
           </div>
 
           <div className="flex flex-col gap-4 text-sm">
@@ -265,10 +317,8 @@ export const MyAccountSecurity = () => {
                 />
                 <button
                   onClick={() => {
-                    // enable editing only for this box
                     setIsEditingName(true);
                     setIsSaved(false);
-                    // make sure input starts from current displayName
                     setNameInput(displayName);
                   }}
                   className="p-2 rounded-lg hover:bg-gray-100 transition"
@@ -288,11 +338,17 @@ export const MyAccountSecurity = () => {
 
           {/* TABS */}
           <div className="flex gap-4 border-b border-[#0000001a] py-3 mt-6 text-sm font-medium">
-            <button onClick={goOrders} className="px-4 py-2 hover:bg-gray-100 transition">
+            <button
+              onClick={goOrders}
+              className="px-4 py-2 hover:bg-gray-100 transition"
+            >
               Orders
             </button>
 
-            <button onClick={goListings} className="px-4 py-2 hover:bg-gray-100 transition">
+            <button
+              onClick={goListings}
+              className="px-4 py-2 hover:bg-gray-100 transition"
+            >
               My Listings
             </button>
 
@@ -372,10 +428,26 @@ export const MyAccountSecurity = () => {
           </p>
 
           <div className="flex gap-3">
-            <img src={facebookIcon} className="w-6 hover:scale-110 transition" alt="fb" />
-            <img src={instagramIcon} className="w-6 hover:scale-110 transition" alt="ig" />
-            <img src={linkedinIcon} className="w-6 hover:scale-110 transition" alt="li" />
-            <img src={youtubeIcon} className="w-6 hover:scale-110 transition" alt="yt" />
+            <img
+              src={facebookIcon}
+              className="w-6 hover:scale-110 transition"
+              alt="fb"
+            />
+            <img
+              src={instagramIcon}
+              className="w-6 hover:scale-110 transition"
+              alt="ig"
+            />
+            <img
+              src={linkedinIcon}
+              className="w-6 hover:scale-110 transition"
+              alt="li"
+            />
+            <img
+              src={youtubeIcon}
+              className="w-6 hover:scale-110 transition"
+              alt="yt"
+            />
           </div>
         </div>
       </footer>

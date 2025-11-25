@@ -1,5 +1,5 @@
 // src/pages/shop_login.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import divider from "../assets/divider.svg";
@@ -21,6 +21,9 @@ export const ShopLogin = () => {
   const [searchValue, setSearchValue] = useState("");
   const navigate = useNavigate();
 
+  const [newArrivals, setNewArrivals] = useState([]);
+  const [loadingArrivals, setLoadingArrivals] = useState(true);
+
   const handleSearch = () => {
     console.log("Searching for:", searchValue);
   };
@@ -30,13 +33,46 @@ export const ShopLogin = () => {
     if (el) el.scrollIntoView({ behavior: "smooth" });
   };
 
-  // 🔹 Go to product detail WITH product data in state
-  const goToProductDetail = (product) =>
-    navigate("/product-login", { state: { product } });
+  // ✅ Go to product detail USING listingId (so detail page fetches full data)
+  const goToProductDetail = (listing) =>
+    navigate("/product-login", { state: { listingId: listing._id } });
 
   const goToAllListingsLogin = () => navigate("/listings-login");
   const goToCreateListingLogin = () => navigate("/create-listing-login");
   const goToCategoriesListingsLogin = () => navigate("/listings-login");
+
+  useEffect(() => {
+    const fetchNewArrivals = async () => {
+      try {
+        setLoadingArrivals(true);
+        const res = await fetch("http://localhost:5000/api/listings", {
+          credentials: "include",
+        });
+
+        if (!res.ok) {
+          throw new Error("Failed to load listings");
+        }
+
+        const data = await res.json();
+        const latest3 = Array.isArray(data) ? data.slice(0, 3) : [];
+        setNewArrivals(latest3);
+      } catch (err) {
+        console.error("Error loading new arrivals:", err);
+        setNewArrivals([]);
+      } finally {
+        setLoadingArrivals(false);
+      }
+    };
+
+    fetchNewArrivals();
+  }, []);
+
+  const formatPrice = (value) => {
+    if (value === undefined || value === null || value === "") return "";
+    const num = Number(value);
+    if (Number.isNaN(num)) return "";
+    return `₹${num.toLocaleString("en-IN")}`;
+  };
 
   return (
     <div className="shop bg-white min-h-screen flex flex-col">
@@ -63,11 +99,9 @@ export const ShopLogin = () => {
           />
           <div className="absolute inset-0 bg-black/55" />
 
-          {/* NAV + HERO */}
           <div className="relative z-10 w-[90%] max-w-[1200px] mx-auto h-full flex flex-col">
             {/* NAV */}
             <div className="pt-6 flex items-center justify-between w-full">
-              {/* Logo */}
               <button
                 type="button"
                 onClick={() => navigate("/landing-login")}
@@ -77,7 +111,6 @@ export const ShopLogin = () => {
                 <span className="text-white font-subheading">Kart</span>
               </button>
 
-              {/* Right nav */}
               <div className="flex items-center gap-4 lg:gap-8">
                 <button
                   type="button"
@@ -87,7 +120,6 @@ export const ShopLogin = () => {
                   Home
                 </button>
 
-                {/* Search bar */}
                 <div className="hidden sm:flex w-[260px] md:w-[320px] lg:w-[360px] items-center justify-between px-4 py-2 rounded-[999px] border border-white/80 bg-white/5">
                   <input
                     type="text"
@@ -101,7 +133,6 @@ export const ShopLogin = () => {
                   </button>
                 </div>
 
-                {/* Account instead of Login */}
                 <button
                   type="button"
                   onClick={() => navigate("/my-account/orders")}
@@ -110,7 +141,6 @@ export const ShopLogin = () => {
                   Account
                 </button>
 
-                {/* Contact Us -> about with login */}
                 <button
                   type="button"
                   onClick={() => navigate("/about-login")}
@@ -141,7 +171,6 @@ export const ShopLogin = () => {
                   Browse Listings
                 </button>
 
-                {/* Create listing -> logged-in create listing */}
                 <button
                   onClick={goToCreateListingLogin}
                   className="px-8 py-4 rounded-[999px] bg-black/70 text-white hover:bg-black/85 hover:scale-[1.03] transition-transform"
@@ -156,7 +185,7 @@ export const ShopLogin = () => {
         {/* FEATURED DEALS + JUST LISTED */}
         <section className="w-[90%] max-w-[1200px] mx-auto pt-10 pb-12 md:pb-16">
           <div className="grid gap-8 md:gap-10 md:grid-cols-2">
-            {/* Featured Deals – image as card, text outside */}
+            {/* Featured Deals */}
             <div>
               <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden">
                 <div className="w-full h-[210px] sm:h-[230px] md:h-[250px] lg:h-[260px]">
@@ -168,7 +197,6 @@ export const ShopLogin = () => {
                 </div>
               </div>
 
-              {/* Text + buttons outside card */}
               <div className="px-5 md:px-6 py-5 flex flex-col gap-2">
                 <p className="text-xl md:text-[22px] font-semibold text-black">
                   Featured Deals
@@ -196,7 +224,7 @@ export const ShopLogin = () => {
               </div>
             </div>
 
-            {/* Just Listed – image as card, text outside */}
+            {/* Just Listed */}
             <div>
               <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden">
                 <div className="w-full h-[210px] sm:h-[230px] md:h-[250px] lg:h-[260px]">
@@ -208,7 +236,6 @@ export const ShopLogin = () => {
                 </div>
               </div>
 
-              {/* Text + buttons outside card */}
               <div className="px-5 md:px-6 py-5 flex flex-col gap-2">
                 <p className="text-xl md:text-[22px] font-semibold text-black">
                   Just Listed
@@ -240,122 +267,95 @@ export const ShopLogin = () => {
             New Arrivals
           </h2>
 
-          <div className="mt-6 grid gap-10 sm:gap-12 lg:grid-cols-3 items-start">
-            {/* Big left card (2 cols) */}
-            <div className="lg:col-span-2">
-              <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
-                <div className="w-full h-[260px] sm:h-[320px] lg:h-[420px]">
-                  <img
-                    src="/image.png"
-                    alt="Casio Scientific Calculator"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+          {loadingArrivals ? (
+            <p className="mt-4 text-sm text-[#828282]">Loading new arrivals…</p>
+          ) : newArrivals.length === 0 ? (
+            <p className="mt-4 text-sm text-[#828282]">
+              No new arrivals yet. Check back soon!
+            </p>
+          ) : (
+            <div className="mt-6 grid gap-10 sm:gap-12 lg:grid-cols-3 items-start">
+              {/* Big left card (first item) */}
+              <div className="lg:col-span-2">
+                {newArrivals[0] && (
+                  <>
+                    <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
+                      <div className="w-full h-[260px] sm:h-[320px] lg:h-[420px]">
+                        <img
+                          src={
+                            (Array.isArray(newArrivals[0].imageUrls) &&
+                              newArrivals[0].imageUrls[0]) ||
+                            "/image.png"
+                          }
+                          alt={newArrivals[0].title || "Listing image"}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Clickable text underneath */}
+                    <button
+                      type="button"
+                      onClick={() => goToProductDetail(newArrivals[0])}
+                      className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
+                    >
+                      <p className="text-base md:text-lg font-medium text-black">
+                        {newArrivals[0].title || "Untitled item"}
+                      </p>
+                      {newArrivals[0].description && (
+                        <p className="mt-1 text-sm md:text-base text-[#828282] line-clamp-2">
+                          {newArrivals[0].description}
+                        </p>
+                      )}
+                      <p className="mt-2 text-sm md:text-base text-black font-medium">
+                        {formatPrice(newArrivals[0].price)}
+                      </p>
+                    </button>
+                  </>
+                )}
               </div>
 
-              {/* Clickable text underneath */}
-              <button
-                type="button"
-                onClick={() =>
-                  goToProductDetail({
-                    title: "Casio Scientific Calculator FX-991ES",
-                    description: "Fully functional, no scratches.",
-                    price: "₹500",
-                    mainImage: "/image.png",
-                  })
-                }
-                className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
-              >
-                <p className="text-base md:text-lg font-medium text-black">
-                  Casio Scientific Calculator FX-991ES
-                </p>
-                <p className="mt-1 text-sm md:text-base text-[#828282]">
-                  Fully functional, no scratches.
-                </p>
-                <p className="mt-2 text-sm md:text-base text-black font-medium">
-                  ₹500
-                </p>
-              </button>
-            </div>
+              {/* Right column – next 2 items */}
+              <div className="flex flex-col gap-6">
+                {newArrivals.slice(1, 3).map((item, idx) => (
+                  <div key={item._id || idx}>
+                    <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
+                      <div className="w-full h-[150px] md:h-[180px]">
+                        <img
+                          src={
+                            (Array.isArray(item.imageUrls) &&
+                              item.imageUrls[0]) ||
+                            "/image-2.png"
+                          }
+                          alt={item.title || "Listing image"}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    </div>
 
-            {/* Right column – two stacked cards */}
-            <div className="flex flex-col gap-6">
-              {/* Card 1 */}
-              <div>
-                <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
-                  <div className="w-full h-[150px] md:h-[180px]">
-                    <img
-                      src="/image-2.png"
-                      alt="Second-hand Books"
-                      className="w-full h-full object-cover"
-                    />
+                    {/* Clickable text underneath */}
+                    <button
+                      type="button"
+                      onClick={() => goToProductDetail(item)}
+                      className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
+                    >
+                      <p className="text-base md:text-lg font-medium text-black">
+                        {item.title || "Untitled item"}
+                      </p>
+                      {item.description && (
+                        <p className="mt-1 text-sm md:text-base text-[#828282] line-clamp-2">
+                          {item.description}
+                        </p>
+                      )}
+                      <p className="mt-2 text-sm md:text-base text-black font-medium">
+                        {formatPrice(item.price)}
+                      </p>
+                    </button>
                   </div>
-                </div>
-
-                {/* Clickable text underneath */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    goToProductDetail({
-                      title: "Second-hand Books",
-                      description:
-                        "Data Structures, Thermodynamics, and more.",
-                      price: "₹100–₹400",
-                      mainImage: "/image-2.png",
-                    })
-                  }
-                  className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
-                >
-                  <p className="text-base md:text-lg font-medium text-black">
-                    Second-hand Books
-                  </p>
-                  <p className="mt-1 text-sm md:text-base text-[#828282]">
-                    Data Structures, Thermodynamics, and more.
-                  </p>
-                  <p className="mt-2 text-sm md:text-base text-black font-medium">
-                    ₹100–₹400
-                  </p>
-                </button>
-              </div>
-
-              {/* Card 2 */}
-              <div>
-                <div className="rounded-lg shadow-[0px_6px_20px_rgba(0,0,0,0.05)] bg-white overflow-hidden transition-transform duration-200 hover:scale-[1.02]">
-                  <div className="w-full h-[150px] md:h-[180px]">
-                    <img
-                      src="/image-5.png"
-                      alt="Lab Coat Combo"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-
-                {/* Clickable text underneath */}
-                <button
-                  type="button"
-                  onClick={() =>
-                    goToProductDetail({
-                      title: "Lab Coat Combo",
-                      description: "Chemistry & ManPro Lab coat.",
-                      price: "₹1200",
-                      mainImage: "/image-5.png",
-                    })
-                  }
-                  className="mt-3 px-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02]"
-                >
-                  <p className="text-base md:text-lg font-medium text-black">
-                    Lab Coat Combo
-                  </p>
-                  <p className="mt-1 text-sm md:text-base text-[#828282]">
-                    Chemistry &amp; ManPro Lab coat.
-                  </p>
-                  <p className="mt-2 text-sm md:text-base text-black font-medium">
-                    ₹1200
-                  </p>
-                </button>
+                ))}
               </div>
             </div>
-          </div>
+          )}
         </section>
 
         {/* EXPLORE CATEGORIES */}
@@ -366,7 +366,6 @@ export const ShopLogin = () => {
 
           <div className="grid gap-10 md:grid-cols-2">
             <div className="flex flex-col gap-6">
-              {/* Electronics */}
               <div>
                 <p
                   onClick={goToCategoriesListingsLogin}
@@ -379,7 +378,6 @@ export const ShopLogin = () => {
                 </p>
               </div>
 
-              {/* Books */}
               <div>
                 <p
                   onClick={goToCategoriesListingsLogin}
@@ -394,7 +392,6 @@ export const ShopLogin = () => {
             </div>
 
             <div className="flex flex-col gap-6">
-              {/* Cycles */}
               <div>
                 <p
                   onClick={goToCategoriesListingsLogin}
@@ -407,7 +404,6 @@ export const ShopLogin = () => {
                 </p>
               </div>
 
-              {/* Essentials */}
               <div>
                 <p
                   onClick={goToCategoriesListingsLogin}

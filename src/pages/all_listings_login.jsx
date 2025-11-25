@@ -1,5 +1,5 @@
 // src/pages/all_listings_login.jsx
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import divider from "../assets/divider.svg";
@@ -11,7 +11,7 @@ import instagramIcon from "../assets/icons/instagram.svg";
 import linkedinIcon from "../assets/icons/linkedin.svg";
 import youtubeIcon from "../assets/icons/youtube.svg";
 
-import "../styles/All_Listing.css"; // same styling as non-login page
+import "../styles/All_Listing.css";
 
 export const AllListingLogin = () => {
   const navigate = useNavigate();
@@ -22,165 +22,13 @@ export const AllListingLogin = () => {
   const [sortBy, setSortBy] = useState("price-asc");
   const [currentPage, setCurrentPage] = useState(1);
 
-  // price range (strings so input can be empty)
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
 
-  const ITEMS_PER_PAGE = 9;
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // ---- SAME MOCK DATA AS AllListing (non-login) ----
-  const listings = [
-    {
-      id: 1,
-      title: "DSA Notes (Printed, Spiral Bound)",
-      category: "Books & Notes",
-      condition: "Good",
-      price: 250,
-      image:
-        "/ab6axud3h16a0iiuopdrjdfp5yzdgfjc45lgmmutfonaoggzmhrfyvakc4mwoikgulbvx80p5vwwmp0qie5qjrpc4mupfma-s0huxbdhhw7whhfrsodbcx8vcz3sxi40epymdp3jc0-0du3gsv1j8lsiydzxftmwlh-dvf5l5tofccwqkcnv3r3s5qavremdzihgvgazoq9mjizjruxytdrny1zvqfzr9xmazeq2liwrozw4tlnm55pzptp1rocymfvz8amri62esmhlpxyd.png",
-      createdAt: "2025-11-20",
-    },
-    {
-      id: 2,
-      title: "Engineering Mathematics Book",
-      category: "Books & Notes",
-      condition: "Like New",
-      price: 300,
-      image:
-        "/ab6axud3h16a0iiuopdrjdfp5yzdgfjc45lgmmutfonaoggzmhrfyvakc4mwoikgulbvx80p5vwwmp0qie5qjrpc4mupfma-s0huxbdhhw7whhfrsodbcx8vcz3sxi40epymdp3jc0-0du3gsv1j8lsiydzxftmwlh-dvf5l5tofccwqkcnv3r3s5qavremdzihgvgazoq9mjizjruxytdrny1zvqfzr9xmazeq2liwrozw4tlnm55pzptp1rocymfvz8amri62esmhlpxyd.png",
-      createdAt: "2025-11-19",
-    },
-    {
-      id: 3,
-      title: "Casio Scientific Calculator FX-991EX",
-      category: "Electronics & Gadgets",
-      condition: "New",
-      price: 800,
-      image:
-        "/ab6axuc5djebd-fshtficfvmodly3rixtle0pwwdliqezt3edqxhqnmymnksbl99svzrpm1qzztlji8uyvneluwfuyyj8htfkjobktjb0d-k1dlhkw8w8vqhrugjdcwjcp2g-14lzeaoplzq4vtk88butunnkq2cuy-o1xtggsdr5txoegpk1nicr-n46pi6e2izhp3vo-r76bazjcrc5s7dcgfods7upzwwou-itwys1el4afcnbtnjczd99-k4x6r6mnx7dk97dyxkp-9n.png",
-      createdAt: "2025-11-18",
-    },
-    {
-      id: 4,
-      title: "10,000 mAh Power Bank (USB-C)",
-      category: "Electronics & Gadgets",
-      condition: "Good",
-      price: 900,
-      image:
-        "/ab6axubbrj1cs9bvqlxy0o9-1rwmztpssv1l-uu64dbwpryykdoxpeveyjjpnfg64md9hgjc457px4hxfqques90mydtqgksjnownrejxob876jxzufc8ggso-yguqvqzacyxvpwzty-g2cxgdhaiu8lyo78f14ewi0ctzoe0kkwbrrnsjlbbs6cy9ioxgyy-ijk-tfchmyd03jljmwt-scwxsv2qbhv3dtcf8w43q2vdkhtacb2ztkhqm9ek-z5gzql2gclonbi7xfhgk2n.png",
-      createdAt: "2025-11-17",
-    },
-    {
-      id: 5,
-      title: "Wired Earphones with Mic",
-      category: "Electronics & Gadgets",
-      condition: "New",
-      price: 350,
-      image:
-        "/ab6axubbrj1cs9bvqlxy0o9-1rwmztpssv1l-uu64dbwpryykdoxpeveyjjpnfg64md9hgjc457px4hxfqques90mydtqgksjnownrejxob876jxzufc8ggso-yguqvqzacyxvpwzty-g2cxgdhaiu8lyo78f14ewi0ctzoe0kkwbrrnsjlbbs6cy9ioxgyy-ijk-tfchmyd03jljmwt-scwxsv2qbhv3dtcf8w43q2vdkhtacb2ztkhqm9ek-z5gzql2gclonbi7xfhgk2n.png",
-      createdAt: "2025-11-16",
-    },
-    {
-      id: 6,
-      title: "Campus Cycle (Single Gear)",
-      category: "Cycles",
-      condition: "Good",
-      price: 3500,
-      image:
-        "/ab6axudktrszyaskvdhvj6scycmqjkzi3ck-jaxaijdqv-p823w5j5b2qnwg1cmmcphlabggbkc2cmjzhzttefmmzukoxqj5mdaij0zwpd4snwrwwugnc8cuqiaso5pk9bgksnnvngmhu0uzjsfcypqb4vyhjqo-n1j3sv2cjm0et3fk-rmcvhl5sxodq0-qommdzdmerruuf5jf1s7edoz7acevhhxedtn2-qdekjapyvhy15nvwtj2olgiajxy-0cz1asds0j7bksi9fmb.png",
-      createdAt: "2025-11-15",
-    },
-    {
-      id: 7,
-      title: "Bucket + Mug Set",
-      category: "Hostel Essentials",
-      condition: "Good",
-      price: 150,
-      image:
-        "/ab6axudktrszyaskvdhvj6scycmqjkzi3ck-jaxaijdqv-p823w5j5b2qnwg1cmmcphlabggbkc2cmjzhzttefmmzukoxqj5mdaij0zwpd4snwrwwugnc8cuqiaso5pk9bgksnnvngmhu0uzjsfcypqb4vyhjqo-n1j3sv2cjm0et3fk-rmcvhl5sxodq0-qommdzdmerruuf5jf1s7edoz7acevhhxedtn2-qdekjapyvhy15nvwtj2olgiajxy-0cz1asds0j7bksi9fmb.png",
-      createdAt: "2025-11-14",
-    },
-    {
-      id: 8,
-      title: "4-Socket Extension Board",
-      category: "Hostel Essentials",
-      condition: "Like New",
-      price: 400,
-      image:
-        "/ab6axuamyvmyufg2eu4lmtfdfvpfd0b99kai7o2ksaainlxtiyyixwfb3oitp6wyjirv6setos-okfgknuqgamcglnk3-umui0zmny47dg7aqwpt90wb6fgvcfi2flnkubznrmjzioxluhdzi4y8u9qihn54mfc-ytjv1zuhu-76tno4xqlmy3shbp61ns0larocuv2jeyuhayrzhnqccbzyvzuvrv-mo34pzdiouxcucyd31fctcocjm18m-v2w8simjh85mkaptf025hrv.png",
-      createdAt: "2025-11-13",
-    },
-    {
-      id: 9,
-      title: "Clip-On Study Lamp",
-      category: "Hostel Essentials",
-      condition: "Good",
-      price: 700,
-      image:
-        "/ab6axuamyvmyufg2eu4lmtfdfvpfd0b99kai7o2ksaainlxtiyyixwfb3oitp6wyjirv6setos-okfgknuqgamcglnk3-umui0zmny47dg7aqwpt90wb6fgvcfi2flnkubznrmjzioxluhdzi4y8u9qihn54mfc-ytjv1zuhu-76tno4xqlmy3shbp61ns0larocuv2jeyuhayrzhnqccbzyvzuvrv-mo34pzdiouxcucyd31fctcocjm18m-v2w8simjh85mkaptf025hrv.png",
-      createdAt: "2025-11-12",
-    },
-    {
-      id: 10,
-      title: "Thapar Hoodie (M)",
-      category: "Clothes & Accessories",
-      condition: "Like New",
-      price: 600,
-      image:
-        "/ab6axubkg2xyekvbvrltzc25cpj2s7rks71-4uxn27yvhi2wzjntaf0tgsfaen-7ehhs4mn1-m4meqhjygajl-ooj0ct3d6l8lqvp5efw8blzmq4nxvxg5rfhlzpd8kuttlhtvgas-m8llqiawuxjthb-c6n0jb-43ocwu-qmwzdokeqgm-lxp-z9ywcvdkkdu5bmc6olizxjg-ml-gyf9y5wwssq5k489miktbxy3m4c-dc483fugkyovzqrj-mh7bdmi2sczvzzdmmlw4w.png",
-      createdAt: "2025-11-11",
-    },
-    {
-      id: 11,
-      title: "White Lab Coat (L)",
-      category: "Clothes & Accessories",
-      condition: "Good",
-      price: 450,
-      image:
-        "/ab6axubkg2xyekvbvrltzc25cpj2s7rks71-4uxn27yvhi2wzjntaf0tgsfaen-7ehhs4mn1-m4meqhjygajl-ooj0ct3d6l8lqvp5efw8blzmq4nxvxg5rfhlzpd8kuttlhtvgas-m8llqiawuxjthb-c6n0jb-43ocwu-qmwzdokeqgm-lxp-z9ywcvdkkdu5bmc6olizxjg-ml-gyf9y5wwssq5k489miktbxy3m4c-dc483fugkyovzqrj-mh7bdmi2sczvzzdmmlw4w.png",
-      createdAt: "2025-11-10",
-    },
-    {
-      id: 12,
-      title: "Laptop Backpack",
-      category: "Clothes & Accessories",
-      condition: "Fair",
-      price: 500,
-      image:
-        "/ab6axubkg2xyekvbvrltzc25cpj2s7rks71-4uxn27yvhi2wzjntaf0tgsfaen-7ehhs4mn1-m4meqhjygajl-ooj0ct3d6l8lqvp5efw8blzmq4nxvxg5rfhlzpd8kuttlhtvgas-m8llqiawuxjthb-c6n0jb-43ocwu-qmwzdokeqgm-lxp-z9ywcvdkkdu5bmc6olizxjg-ml-gyf9y5wwssq5k489miktbxy3m4c-dc483fugkyovzqrj-mh7bdmi2sczvzzdmmlw4w.png",
-      createdAt: "2025-11-09",
-    },
-    {
-      id: 13,
-      title: "Wall Clock",
-      category: "Miscellaneous",
-      condition: "New",
-      price: 300,
-      image:
-        "/ab6axuc5djebd-fshtficfvmodly3rixtle0pwwdliqezt3edqxhqnmymnksbl99svzrpm1qzztlji8uyvneluwfuyyj8htfkjobktjb0d-k1dlhkw8w8vqhrugjdcwjcp2g-14lzeaoplzq4vtk88butunnkq2cuy-o1xtggsdr5txoegpk1nicr-n46pi6e2izhp3vo-r76bazjcrc5s7dcgfods7upzwwou-itwys1el4afcnbtnjczd99-k4x6r6mnx7dk97dyxkp-9n.png",
-      createdAt: "2025-11-08",
-    },
-    {
-      id: 14,
-      title: "Steel Water Bottle 1L",
-      category: "Miscellaneous",
-      condition: "New",
-      price: 250,
-      image:
-        "/ab6axuc5djebd-fshtficfvmodly3rixtle0pwwdliqezt3edqxhqnmymnksbl99svzrpm1qzztlji8uyvneluwfuyyj8htfkjobktjb0d-k1dlhkw8w8vqhrugjdcwjcp2g-14lzeaoplzq4vtk88butunnkq2cuy-o1xtggsdr5txoegpk1nicr-n46pi6e2izhp3vo-r76bazjcrc5s7dcgfods7upzwwou-itwys1el4afcnbtnjczd99-k4x6r6mnx7dk97dyxkp-9n.png",
-      createdAt: "2025-11-07",
-    },
-    {
-      id: 15,
-      title: "Old Cycle (Needs Work)",
-      category: "Cycles",
-      condition: "Needs Repair",
-      price: 900,
-      image:
-        "/ab6axudktrszyaskvdhvj6scycmqjkzi3ck-jaxaijdqv-p823w5j5b2qnwg1cmmcphlabggbkc2cmjzhzttefmmzukoxqj5mdaij0zwpd4snwrwwugnc8cuqiaso5pk9bgksnnvngmhu0uzjsfcypqb4vyhjqo-n1j3sv2cjm0et3fk-rmcvhl5sxodq0-qommdzdmerruuf5jf1s7edoz7acevhhxedtn2-qdekjapyvhy15nvwtj2olgiajxy-0cz1asds0j7bksi9fmb.png",
-      createdAt: "2025-11-06",
-    },
-  ];
+  const ITEMS_PER_PAGE = 9;
 
   const allCategories = [
     "Books & Notes",
@@ -193,7 +41,6 @@ export const AllListingLogin = () => {
 
   const allConditions = ["New", "Like New", "Good", "Fair", "Needs Repair"];
 
-  // ---- Handlers ----
   const handleSearch = () => {
     console.log("Searching for:", searchValue);
   };
@@ -222,50 +69,77 @@ export const AllListingLogin = () => {
   };
 
   const handleViewDetails = (id) => {
-    // 🔁 change vs non-login page: go to /product-login
     navigate("/product-login", { state: { listingId: id } });
   };
 
-  // ---- Derived filtered + sorted listings ----
+  // 🔹 Fetch listings from backend
+  useEffect(() => {
+    const fetchListings = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/listings");
+        if (!res.ok) {
+          throw new Error("Failed to load listings");
+        }
+
+        const data = await res.json();
+
+        const normalized = Array.isArray(data)
+          ? data.map((l) => ({
+              ...l,
+              id: l._id,
+              image: l.imageUrls && l.imageUrls.length > 0 ? l.imageUrls[0] : "",
+              condition: "Good",
+            }))
+          : [];
+
+        setListings(normalized);
+      } catch (err) {
+        console.error("Error fetching listings:", err);
+        setListings([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchListings();
+  }, []);
+
   const filteredAndSorted = useMemo(() => {
     let result = [...listings];
 
-    // Search filter
     if (searchValue.trim() !== "") {
       const query = searchValue.toLowerCase();
       result = result.filter(
         (item) =>
           item.title.toLowerCase().includes(query) ||
-          item.category.toLowerCase().includes(query)
+          (item.category || "").toLowerCase().includes(query)
       );
     }
 
-    // Category filter
     if (selectedCategories.length > 0) {
       result = result.filter((item) => selectedCategories.includes(item.category));
     }
 
-    // Condition filter
     if (selectedConditions.length > 0) {
-      result = result.filter((item) => selectedConditions.includes(item.condition));
+      result = result.filter((item) =>
+        selectedConditions.includes(item.condition || "Good")
+      );
     }
 
-    // Price range filter
     const min = parseInt(minPrice, 10);
     const max = parseInt(maxPrice, 10);
 
     if (!isNaN(min)) {
-      result = result.filter((item) => item.price >= min);
+      result = result.filter((item) => (item.price || 0) >= min);
     }
     if (!isNaN(max)) {
-      result = result.filter((item) => item.price <= max);
+      result = result.filter((item) => (item.price || 0) <= max);
     }
 
-    // Sort
     if (sortBy === "price-asc") {
-      result.sort((a, b) => a.price - b.price);
+      result.sort((a, b) => (a.price || 0) - (b.price || 0));
     } else if (sortBy === "price-desc") {
-      result.sort((a, b) => b.price - a.price);
+      result.sort((a, b) => (b.price || 0) - (a.price || 0));
     }
 
     return result;
@@ -284,7 +158,6 @@ export const AllListingLogin = () => {
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
   const pageItems = filteredAndSorted.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
-  // ---- Condition badge color ----
   const getConditionClass = (cond) => {
     switch (cond) {
       case "New":
@@ -313,13 +186,13 @@ export const AllListingLogin = () => {
         <img src={BackButton} alt="Back" className="w-7 h-7" />
       </button>
 
-      {/* ---------- HEADER (same as AllListing, Login → Account) ---------- */}
+      {/* ---------- HEADER (Account instead of Login) ---------- */}
       <header className="w-full h-[164px] bg-white flex items-center z-20">
         <div className="w-[90%] mx-auto flex items-center justify-between">
           {/* Logo */}
           <button
             type="button"
-            onClick={() => navigate("/")}
+            onClick={() => navigate("/landing-login")}
             className="flex items-baseline gap-0 cursor-pointer"
             aria-label="Go to homepage"
           >
@@ -331,7 +204,7 @@ export const AllListingLogin = () => {
           <div className="flex items-center gap-4 lg:gap-8">
             <button
               type="button"
-              onClick={() => navigate("/")}
+              onClick={() => navigate("/landing-login")}
               className="font-body-text text-black cursor-pointer hover:text-[#c90202] transition-colors"
             >
               Home
@@ -355,7 +228,7 @@ export const AllListingLogin = () => {
               </button>
             </div>
 
-            {/* ✅ Changed: Account instead of Login */}
+            {/* Account instead of Login */}
             <button
               type="button"
               onClick={() => navigate("/my-account/orders")}
@@ -366,7 +239,7 @@ export const AllListingLogin = () => {
 
             <button
               type="button"
-              onClick={() => navigate("/about")}
+              onClick={() => navigate("/about-login")}
               className="px-6 py-3.5 bg-black rounded-[999px] shadow-button-shadow text-white hover:bg-[#1a1a1a] transition-transform hover:scale-[1.02] active:scale-[0.98]"
             >
               Contact Us
@@ -530,48 +403,55 @@ export const AllListingLogin = () => {
             </div>
 
             {/* Cards grid */}
-            {pageItems.length === 0 ? (
+            {loading ? (
+              <div className="text-sm text-gray-500 mt-4">Loading listings...</div>
+            ) : pageItems.length === 0 ? (
               <div className="text-sm text-gray-500 mt-4">
                 No items match your filters/search.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {pageItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-white rounded-xl shadow-[0px_2px_4px_-2px_rgba(0,0,0,0.1),0px_4px_6px_-1px_rgba(0,0,0,0.1)] overflow-hidden flex flex-col hover:shadow-lg transition-shadow"
-                  >
+                {pageItems.map((item) => {
+                  const cond = item.condition || "Good";
+                  return (
                     <div
-                      className="relative h-48 bg-cover bg-center"
-                      style={{ backgroundImage: `url(${item.image})` }}
-                    />
-                    <div className="p-5 flex flex-col gap-3 flex-1">
-                      <p className="text-sm text-gray-500">{item.category}</p>
-                      <h3 className="text-lg font-semibold text-[#0d1b2a] leading-snug">
-                        {item.title}
-                      </h3>
-                      <div className="flex items-center justify-between mt-1">
-                        <span className="text-xl font-bold text-[#1b263b]">
-                          ₹{item.price.toLocaleString("en-IN")}
-                        </span>
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold text-[#1b263b] ${getConditionClass(
-                            item.condition
-                          )}`}
+                      key={item.id}
+                      className="bg-white rounded-xl shadow-[0px_2px_4px_-2px_rgba(0,0,0,0.1),0px_4px_6px_-1px_rgba(0,0,0,0.1)] overflow-hidden flex flex-col hover:shadow-lg transition-shadow"
+                    >
+                      <div
+                        className="relative h-48 bg-cover bg-center"
+                        style={{ backgroundImage: `url(${item.image || ""})` }}
+                      />
+                      <div className="p-5 flex flex-col gap-3 flex-1">
+                        <p className="text-sm text-gray-500">
+                          {item.category || "Miscellaneous"}
+                        </p>
+                        <h3 className="text-lg font-semibold text-[#0d1b2a] leading-snug">
+                          {item.title}
+                        </h3>
+                        <div className="flex items-center justify-between mt-1">
+                          <span className="text-xl font-bold text-[#1b263b]">
+                            ₹{Number(item.price || 0).toLocaleString("en-IN")}
+                          </span>
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-semibold text-[#1b263b] ${getConditionClass(
+                              cond
+                            )}`}
+                          >
+                            {cond}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleViewDetails(item.id)}
+                          className="mt-3 w-full rounded-[999px] bg-black text-white text-sm py-2 hover:bg-[#1a1a1a] hover:scale-[1.01] active:scale-[0.98] transition-transform transition-colors"
                         >
-                          {item.condition}
-                        </span>
+                          View Details
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleViewDetails(item.id)}
-                        className="mt-3 w-full rounded-[999px] bg-black text-white text-sm py-2 hover:bg-[#1a1a1a] hover:scale-[1.01] active:scale-[0.98] transition-transform transition-colors"
-                      >
-                        View Details
-                      </button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -630,7 +510,7 @@ export const AllListingLogin = () => {
         </div>
       </main>
 
-      {/* ---------- FOOTER (same as AllListing) ---------- */}
+      {/* ---------- FOOTER ---------- */}
       <footer className="bg-white py-10 relative">
         <img
           src={divider}

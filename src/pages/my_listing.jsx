@@ -1,5 +1,5 @@
 // src/pages/my_listing.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import divider from "../assets/divider.svg";
@@ -11,70 +11,78 @@ import youtubeIcon from "../assets/icons/youtube.svg";
 
 import "../styles/My_Listing.css";
 
-// initial static data (can be replaced by backend later)
-const initialListings = [
-  {
-    id: 1,
-    title: "Scientific Calculator FX-991",
-    price: "₹500",
-    status: "Active",
-    statusColor: "bg-green-200 text-green-800",
-    image: "/background.png",
-    category: "Electronics & Gadgets",
-    condition: "Like New",
-    description:
-      "Lightly used engineering calculator, perfect for first-year courses. No scratches on screen.",
-  },
-  {
-    id: 2,
-    title: "The Alchemist by Paulo Coelho",
-    price: "₹150",
-    status: "Sold",
-    statusColor: "bg-gray-300 text-[#1b263b]",
-    image: "/image.png",
-    category: "Books & Notes",
-    condition: "Good",
-    description:
-      "Paperback copy with some highlighting on a few pages. Great for casual reading.",
-  },
-  {
-    id: 3,
-    title: "Mini Fridge (50L)",
-    price: "₹3000",
-    status: "Reserved",
-    statusColor: "bg-[#f7efae] text-yellow-900",
-    image: "/background-2.png",
-    category: "Hostel Essentials",
-    condition: "Good",
-    description:
-      "Perfect hostel fridge. Cools well, minor dents on the side but fully functional.",
-  },
-  {
-    id: 4,
-    title: "Adjustable Desk Lamp",
-    price: "₹400",
-    status: "Active",
-    statusColor: "bg-green-200 text-green-800",
-    image: "/background-3.png",
-    category: "Hostel Essentials",
-    condition: "Like New",
-    description:
-      "LED desk lamp with adjustable neck. Hardly used, very bright with warm light.",
-  },
-];
+const getStatusStyles = (statusRaw) => {
+  const status = (statusRaw || "").toLowerCase();
+
+  if (status === "active") {
+    return "bg-green-200 text-green-800";
+  }
+  if (status === "sold") {
+    return "bg-gray-300 text-[#1b263b]";
+  }
+  if (status === "reserved") {
+    return "bg-[#f7efae] text-yellow-900";
+  }
+
+  return "bg-gray-200 text-gray-700";
+};
 
 export const MyListing = () => {
   const navigate = useNavigate();
 
-  const [listings, setListings] = useState(initialListings);
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchMyListings = async () => {
+      try {
+        setLoading(true);
+
+        // ✅ must match backend: GET /api/listings/mine
+        const res = await fetch("http://localhost:5000/api/listings/mine", {
+          credentials: "include",
+        });
+
+        if (!res.ok) {
+          if (res.status === 401) {
+            console.error("Not authenticated");
+          }
+          throw new Error("Failed to load listings");
+        }
+
+        const data = await res.json();
+
+        const mapped = data.map((item) => ({
+          id: String(item._id),
+          title: item.title || "Untitled item",
+          price: `₹${Number(item.price || 0).toLocaleString("en-IN")}`,
+          status: item.status || "active",
+          statusColor: getStatusStyles(item.status),
+          image:
+            (Array.isArray(item.imageUrls) && item.imageUrls[0]) ||
+            "/background.png",
+          category: item.category || "",
+          condition: item.condition || "",
+          description: item.description || "",
+        }));
+
+        setListings(mapped);
+      } catch (err) {
+        console.error("Error loading my listings:", err);
+        setListings([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchMyListings();
+  }, []);
 
   const handleAddNew = () => {
-    // logged-in create listing page
     navigate("/create-listing-login");
   };
 
   const handleEdit = (id) => {
-    // go to edit page for this listing
     navigate(`/edit-listings/${id}`);
   };
 
@@ -85,17 +93,29 @@ export const MyListing = () => {
     if (!confirmDelete) return;
 
     try {
-      // placeholder backend delete call – replace URL when backend is ready
-      await fetch(`/api/my-listings/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-    } catch (err) {
-      console.error("Error deleting listing (backend not wired yet):", err);
-      // optional: show toast later
-    } finally {
-      // remove card from UI regardless, so it feels responsive
+      // ✅ must match backend: DELETE /api/listings/:id
+      const res = await fetch(
+        `http://localhost:5000/api/listings/${id}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        }
+      );
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        alert(
+          errData.message ||
+            "Failed to delete listing on server. Please try again."
+        );
+        return;
+      }
+
+      // ✅ only remove from UI when backend delete succeeds
       setListings((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      console.error("Error deleting listing:", err);
+      alert("Could not connect to server. Please try again.");
     }
   };
 
@@ -160,6 +180,10 @@ export const MyListing = () => {
           </button>
         </div>
 
+        {loading && (
+          <p className="text-sm text-gray-500 mb-4">Loading your listings…</p>
+        )}
+
         {/* Cards grid */}
         <div className="flex flex-wrap gap-6">
           {listings.map((item) => (
@@ -210,7 +234,7 @@ export const MyListing = () => {
             </div>
           ))}
 
-          {listings.length === 0 && (
+          {!loading && listings.length === 0 && (
             <p className="text-sm text-gray-500 mt-4">
               You haven&apos;t created any listings yet.
             </p>
@@ -220,7 +244,6 @@ export const MyListing = () => {
 
       {/* -------- FOOTER (same as Landing/Reservation) -------- */}
       <footer className="bg-white py-10 relative mt-auto">
-        {/* Divider line */}
         <img
           src={divider}
           className="w-[90%] mx-auto absolute top-0 left-1/2 -translate-x-1/2"

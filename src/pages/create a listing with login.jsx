@@ -19,10 +19,8 @@ const HealthiconsMagnifyingGlassOutline = ({ className = "" }) => (
 export const CreateListingWithLogin = () => {
   const navigate = useNavigate();
 
-  // Top search bar
   const [searchValue, setSearchValue] = useState("");
 
-  // Form state
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [condition, setCondition] = useState("");
@@ -30,6 +28,7 @@ export const CreateListingWithLogin = () => {
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState([]);
   const [posted, setPosted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const handleSearch = () => {
     console.log("Searching for:", searchValue);
@@ -40,25 +39,64 @@ export const CreateListingWithLogin = () => {
     setFiles(selected);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // basic front-end validation
     if (!title || !category || !condition || !price || !description) {
       alert("Please fill in all required fields before posting.");
       return;
     }
 
-    console.log("Listing submitted:", {
-      title,
-      category,
-      condition,
-      price,
-      description,
-      files,
-    });
+    try {
+      setSubmitting(true);
+      setPosted(false);
 
-    setPosted(true); // change button text to "Posted" until refresh
+      const res = await fetch("http://localhost:5000/api/listings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          title,
+          category,
+          condition,
+          price: Number(price),
+          description,
+          imageUrls: [],
+          // condition is currently not stored in schema, but we keep it in UI
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 401) {
+        alert("Your session expired. Please log in again.");
+        navigate("/login");
+        return;
+      }
+
+      if (!res.ok) {
+        alert(data.message || "Failed to create listing. Please try again.");
+        return;
+      }
+
+      alert("Listing posted successfully.");
+
+      setPosted(true);
+
+      setTitle("");
+      setCategory("");
+      setCondition("");
+      setPrice("");
+      setDescription("");
+      setFiles([]);
+    } catch (err) {
+      console.error("Error creating listing:", err);
+      alert("Could not connect to server. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -191,7 +229,6 @@ export const CreateListingWithLogin = () => {
                       </option>
                       <option value="Miscellaneous">Miscellaneous</option>
                     </select>
-                    {/* Grey arrow, slightly inwards */}
                     <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#9ca3af] text-xs">
                       ▾
                     </span>
@@ -216,7 +253,6 @@ export const CreateListingWithLogin = () => {
                       <option value="Fair">Fair</option>
                       <option value="Needs Repair">Needs Repair</option>
                     </select>
-                    {/* Grey arrow, slightly inwards */}
                     <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#9ca3af] text-xs">
                       ▾
                     </span>
@@ -264,7 +300,6 @@ export const CreateListingWithLogin = () => {
                   Upload Images
                 </label>
 
-                {/* Upload box like screenshot */}
                 <label className="block w-full rounded-[20px] border border-dashed border-[#e5e5e5] bg-white py-6 px-4 text-center cursor-pointer hover:border-[#c90202] transition-colors">
                   <input
                     type="file"
@@ -283,7 +318,6 @@ export const CreateListingWithLogin = () => {
                   </div>
                 </label>
 
-                {/* Simple file preview (first file) */}
                 {files.length > 0 && (
                   <div className="flex items-center gap-4 rounded-[20px] border border-[#e5e5e5] bg-white px-4 py-3">
                     <div className="w-10 h-10 bg-[#f2f2f2] rounded-md flex items-center justify-center text-xs text-[#555555]">
@@ -298,7 +332,6 @@ export const CreateListingWithLogin = () => {
                         {(files[0].size / (1024 * 1024)).toFixed(1)} MB
                       </div>
 
-                      {/* Red progress bar like screenshot */}
                       <div className="mt-2 h-1 rounded-full bg-[#f0f0f0] overflow-hidden">
                         <div className="h-full w-full bg-[#c90202]" />
                       </div>
@@ -319,7 +352,7 @@ export const CreateListingWithLogin = () => {
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={posted}
+                  disabled={posted || submitting}
                   className={`px-6 py-3 rounded-[20px] text-sm md:text-[15px] font-medium shadow-button-shadow cursor-pointer transition-transform transition-colors
                     ${
                       posted
@@ -327,7 +360,11 @@ export const CreateListingWithLogin = () => {
                         : "bg-[#c90202] text-white hover:bg-[#a10101] hover:scale-[1.02] active:scale-[0.98]"
                     }`}
                 >
-                  {posted ? "Posted" : "Post Listing"}
+                  {submitting
+                    ? "Posting..."
+                    : posted
+                    ? "Posted"
+                    : "Post Listing"}
                 </button>
               </div>
             </form>

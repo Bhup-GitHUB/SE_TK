@@ -22,3 +22,116 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Node modules - top-level and inside apps
+node_modules/
+**/node_modules/
+
+# Env files (never push secrets)
+.env
+.env.*
+backend/.env
+frontend/.env
+*.local
+
+# Build/output folders
+dist/
+build/
+frontend/dist/
+frontend/build/
+backend/dist/
+public/build/
+
+# Vite / react
+.vite/
+.vite_deps/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+backend/logs/
+coverage/
+coverage-*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# Temporary files and backups
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+
+# Typescript build
+*.tsbuildinfo
+
+# Test output
+jestcache/
+.nyc_output/
+
+# Runtime files
+pids/
+*.pid
+*.seed
+*.pid.lock
+*.tgz
+
+# Certificates / keys
+*.pem
+*.key
+*.crt
+
+# Sensitive config
+cloudinary.config.js
+aws-credentials.json
+credentials.json
+*.serviceAccount.json
+
+# Database files
+*.sqlite
+*.sqlite3
+db.sqlite
+database.sqlite
+
+# Coverage & reports
+coverage/
+nyc_output/
+
+# Mac / Windows thumbnails
+Icon?
+ehthumbs.db
+
+# Package lock 
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# Large binary blobs (if any)
+*.zip
+*.tgz
+*.tar.gz
+
+# Vercel / Netlify / Render local build caches
+.vercel/
+.netlify/
+.render/
+
+# IDE-specific caches
+/.cache
+/.parcel-cache
+
+# Misc
+.DS_Store
